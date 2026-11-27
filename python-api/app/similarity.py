@@ -14,7 +14,6 @@ class SimilarityResult:
     euclidean_distance: float
     relative_euclidean_distance: float
     euclidean_similarity: float
-    interpretation: str
     calculation: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
@@ -23,7 +22,6 @@ class SimilarityResult:
             "cosine_similarity_percent": round(self.cosine_similarity * 100, 2),
             "cosine_distance": self.cosine_distance,
             "euclidean_distance": self.euclidean_distance,
-            # Comparable companions on a shared 0–1 style scale (raw Euclidean stays absolute).
             "relative_euclidean_distance": self.relative_euclidean_distance,
             "euclidean_similarity": self.euclidean_similarity,
             "euclidean_similarity_percent": round(self.euclidean_similarity * 100, 2),
@@ -31,23 +29,13 @@ class SimilarityResult:
                 "as_similarity": {
                     "cosine_similarity": self.cosine_similarity,
                     "euclidean_similarity": self.euclidean_similarity,
-                    "note": (
-                        "Both values are in (0, 1]: higher means more similar. "
-                        "Euclidean similarity uses 1 / (1 + raw Euclidean) so the "
-                        "unbounded distance can be compared with cosine similarity."
-                    ),
                 },
                 "as_distance": {
                     "cosine_distance": self.cosine_distance,
                     "relative_euclidean_distance": self.relative_euclidean_distance,
-                    "note": (
-                        "Both values are in [0, 1]: lower means more similar. "
-                        "Relative Euclidean = raw Euclidean / (||A|| + ||B||)."
-                    ),
                 },
             },
             "calculation": self.calculation,
-            "interpretation": self.interpretation,
         }
 
 
@@ -143,67 +131,11 @@ def compute_similarity(vector_a: list[int] | np.ndarray, vector_b: list[int] | n
         "top_dimension_diffs": term_contributions[:30],
     }
 
-    interpretation = interpret_metrics(
-        cosine_sim, cosine_dist, euclidean, euclidean_similarity, relative_euclidean, a, b
-    )
-
     return SimilarityResult(
         cosine_similarity=round(cosine_sim, 6),
         cosine_distance=round(cosine_dist, 6),
         euclidean_distance=round(euclidean, 6),
         relative_euclidean_distance=round(relative_euclidean, 6),
         euclidean_similarity=round(euclidean_similarity, 6),
-        interpretation=interpretation,
         calculation=calculation,
     )
-
-
-def interpret_metrics(
-    cosine_sim: float,
-    cosine_dist: float,
-    euclidean: float,
-    euclidean_sim: float,
-    relative_euclidean: float,
-    a: np.ndarray,
-    b: np.ndarray,
-) -> str:
-    """Educational interpretation in English based on measured values."""
-    parts: list[str] = []
-
-    if cosine_sim >= 0.75:
-        parts.append(
-            f"Cosine similarity is {cosine_sim:.4f}: relative word distributions are very close."
-        )
-    elif cosine_sim >= 0.4:
-        parts.append(
-            f"Cosine similarity is {cosine_sim:.4f}: moderate lexical overlap."
-        )
-    elif cosine_sim > 0:
-        parts.append(
-            f"Cosine similarity is {cosine_sim:.4f}: only limited shared vocabulary."
-        )
-    else:
-        parts.append(
-            "Cosine similarity is 0: no meaningful shared vocabulary."
-        )
-
-    parts.append(
-        f"Comparable view — cosine similarity {cosine_sim:.4f} vs Euclidean similarity "
-        f"{euclidean_sim:.4f} (both higher = more similar)."
-    )
-    parts.append(
-        f"Comparable distances — cosine distance {cosine_dist:.4f} vs relative Euclidean "
-        f"{relative_euclidean:.4f} (both lower = more similar). Raw Euclidean remains {euclidean:.4f}."
-    )
-
-    sum_a = float(np.sum(a))
-    sum_b = float(np.sum(b))
-    if sum_a > 0 and sum_b > 0:
-        ratio = max(sum_a, sum_b) / min(sum_a, sum_b)
-        if cosine_sim >= 0.6 and ratio >= 1.5:
-            parts.append(
-                "Teaching note: cosine can stay high while raw Euclidean grows when documents "
-                "share direction but differ in length/magnitude."
-            )
-
-    return " ".join(parts)

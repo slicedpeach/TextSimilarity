@@ -33,11 +33,92 @@ class PythonSimilarityClient
 
     public function compare(array $payload): array
     {
+        return $this->postJson('/compare', $payload);
+    }
+
+    /**
+     * Fire-and-forget crawl; returns { job_id, status, poll_url }.
+     */
+    public function crawl(array $payload): array
+    {
+        return $this->postJson('/crawl', $payload, 15);
+    }
+
+    /**
+     * Fire-and-forget match; returns { job_id, status, poll_url }.
+     */
+    public function match(array $payload): array
+    {
+        return $this->postJson('/match', $payload, 15);
+    }
+
+    public function job(string $jobId): array
+    {
         try {
             $response = Http::timeout($this->timeout())
                 ->acceptJson()
+                ->get($this->baseUrl().'/jobs/'.$jobId);
+        } catch (ConnectionException $exception) {
+            throw new RuntimeException(
+                'Python API is unavailable. Start FastAPI on port 8001 first.',
+                previous: $exception
+            );
+        }
+
+        if ($response->status() === 404) {
+            throw new RuntimeException('Job not found.');
+        }
+
+        $response->throw();
+
+        return $response->json();
+    }
+
+    public function articles(?string $source = null): array
+    {
+        $query = array_filter(['source' => $source, 'limit' => 50]);
+
+        try {
+            $response = Http::timeout($this->timeout())
+                ->acceptJson()
+                ->get($this->baseUrl().'/articles', $query);
+        } catch (ConnectionException $exception) {
+            throw new RuntimeException(
+                'Python API is unavailable. Start FastAPI on port 8001 first.',
+                previous: $exception
+            );
+        }
+
+        $response->throw();
+
+        return $response->json();
+    }
+
+    public function matches(int $limit = 50): array
+    {
+        try {
+            $response = Http::timeout($this->timeout())
+                ->acceptJson()
+                ->get($this->baseUrl().'/matches', ['limit' => $limit]);
+        } catch (ConnectionException $exception) {
+            throw new RuntimeException(
+                'Python API is unavailable. Start FastAPI on port 8001 first.',
+                previous: $exception
+            );
+        }
+
+        $response->throw();
+
+        return $response->json();
+    }
+
+    private function postJson(string $path, array $payload, ?int $timeout = null): array
+    {
+        try {
+            $response = Http::timeout($timeout ?? $this->timeout())
+                ->acceptJson()
                 ->asJson()
-                ->post($this->baseUrl().'/compare', $payload);
+                ->post($this->baseUrl().$path, $payload);
         } catch (ConnectionException $exception) {
             throw new RuntimeException(
                 'Python API is unavailable. Start FastAPI on port 8001 first.',

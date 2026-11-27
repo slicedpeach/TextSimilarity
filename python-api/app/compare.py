@@ -11,6 +11,7 @@ from app.extraction import (
 from app.models import ArticleInput, CompareOptions, CompareRequest
 from app.preprocessing import PersianPreprocessor
 from app.similarity import compute_similarity
+from app.storage import ArticleStore
 from app.vectorization import build_bow_vectors
 
 
@@ -45,8 +46,20 @@ def _resolve_article(article: ArticleInput, default_source: str):
     raise ExtractionError("Invalid article input.")
 
 
-def compare_articles(request: CompareRequest) -> dict:
+def _resolve_stored(article_id: int, store: ArticleStore):
+    article = store.get_article(article_id)
+    if article is None:
+        raise KeyError(f"Stored article id {article_id} was not found. Crawl first.")
+    return article_from_text(
+        article.text,
+        title=article.title,
+        source=article.source if article.source in {"zoomit", "digiato"} else "manual",
+    )
+
+
+def compare_articles(request: CompareRequest, store: ArticleStore | None = None) -> dict:
     options = request.options or CompareOptions()
+    store = store or ArticleStore()
 
     if request.demo_id:
         demo = get_demo(request.demo_id)
@@ -65,6 +78,19 @@ def compare_articles(request: CompareRequest) -> dict:
             "label": demo["label"],
             "description": demo["description"],
         }
+    elif request.stored_a_id is not None and request.stored_b_id is not None:
+        extracted_a = _resolve_stored(request.stored_a_id, store)
+        extracted_b = _resolve_stored(request.stored_b_id, store)
+        # Preserve original URLs in the response payload.
+        stored_a = store.get_article(request.stored_a_id)
+        stored_b = store.get_article(request.stored_b_id)
+        if stored_a and stored_a.url:
+            extracted_a.url = stored_a.url
+            extracted_a.extraction_method = "stored"
+        if stored_b and stored_b.url:
+            extracted_b.url = stored_b.url
+            extracted_b.extraction_method = "stored"
+        demo_meta = None
     else:
         assert request.article_a is not None and request.article_b is not None
         extracted_a = _resolve_article(request.article_a, "zoomit")
@@ -107,14 +133,6 @@ def compare_articles(request: CompareRequest) -> dict:
         for i, term in enumerate(vocab)
     ]
 
-    educational_note = (
-        "Cosine similarity measures the angle between frequency vectors and is less "
-        "sensitive to document length. Raw Euclidean distance measures absolute count "
-        "differences and can grow with length even when relative word distributions match. "
-        "Use the comparable similarity/distance pair to read both metrics on a shared scale; "
-        "raw Euclidean stays the absolute geometric distance."
-    )
-
     return {
         "articles": {
             "a": extracted_a.to_dict(),
@@ -135,5 +153,4 @@ def compare_articles(request: CompareRequest) -> dict:
             "remove_stopwords": options.remove_stopwords,
             "stemming": options.stemming,
         },
-        "educational_note": educational_note,
     }

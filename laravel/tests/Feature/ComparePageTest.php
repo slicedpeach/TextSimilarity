@@ -16,7 +16,7 @@ class ComparePageTest extends TestCase
         $response = $this->get('/');
 
         $response->assertOk();
-        $response->assertSee('Compare Persian tech news', false);
+        $response->assertSee('Persian News Similarity', false);
         $response->assertSee('offline', false);
     }
 
@@ -38,6 +38,15 @@ class ComparePageTest extends TestCase
                     ],
                 ],
             ]),
+            'http://127.0.0.1:8001/articles*' => Http::response([
+                'counts' => ['total' => 0, 'zoomit' => 0, 'digiato' => 0, 'matches' => 0],
+                'articles' => [],
+                'latest_crawl' => null,
+            ]),
+            'http://127.0.0.1:8001/matches*' => Http::response([
+                'counts' => ['total' => 0, 'zoomit' => 0, 'digiato' => 0, 'matches' => 0],
+                'matches' => [],
+            ]),
         ]);
 
         $response = $this->get('/');
@@ -45,6 +54,55 @@ class ComparePageTest extends TestCase
         $response->assertOk();
         $response->assertSee('online', false);
         $response->assertSee('Scenario 1', false);
+        $response->assertSee('Cross-site crawl', false);
+    }
+
+    public function test_crawl_starts_python_job_and_returns_json(): void
+    {
+        Http::fake([
+            'http://127.0.0.1:8001/crawl' => Http::response([
+                'job_id' => 'abc123',
+                'status' => 'queued',
+                'kind' => 'crawl',
+                'poll_url' => '/jobs/abc123',
+            ]),
+        ]);
+
+        $response = $this->postJson('/crawl', [
+            'limit_per_source' => 5,
+            'delay_seconds' => 0.5,
+            'skip_existing' => true,
+        ]);
+
+        $response->assertOk();
+        $response->assertJson([
+            'job_id' => 'abc123',
+            'status' => 'queued',
+            'kind' => 'crawl',
+        ]);
+    }
+
+    public function test_job_status_proxies_python(): void
+    {
+        Http::fake([
+            'http://127.0.0.1:8001/jobs/abc123' => Http::response([
+                'id' => 'abc123',
+                'kind' => 'crawl',
+                'status' => 'running',
+                'message' => 'Fetching…',
+                'progress' => 0.4,
+                'done' => false,
+            ]),
+        ]);
+
+        $response = $this->getJson('/jobs/abc123');
+
+        $response->assertOk();
+        $response->assertJson([
+            'id' => 'abc123',
+            'status' => 'running',
+            'progress' => 0.4,
+        ]);
     }
 
     public function test_compare_posts_demo_and_renders_metrics_from_python(): void
@@ -53,6 +111,12 @@ class ComparePageTest extends TestCase
             'http://127.0.0.1:8001/health' => Http::response(['status' => 'ok', 'service' => 'x']),
             'http://127.0.0.1:8001/demos' => Http::response(['demos' => []]),
             'http://127.0.0.1:8001/compare' => Http::response($this->sampleComparePayload()),
+            'http://127.0.0.1:8001/articles*' => Http::response([
+                'counts' => ['total' => 0, 'zoomit' => 0, 'digiato' => 0, 'matches' => 0],
+                'articles' => [],
+                'latest_crawl' => null,
+            ]),
+            'http://127.0.0.1:8001/matches*' => Http::response(['matches' => []]),
         ]);
 
         $response = $this->from('/')->post('/compare', [
@@ -67,9 +131,9 @@ class ComparePageTest extends TestCase
         $follow = $this->followRedirects($response);
         $follow->assertSee('0.8123', false);
         $follow->assertSee('Cosine similarity', false);
-        $follow->assertSee('Euclidean distance (raw)', false);
-        $follow->assertSee('How to compare cosine and Euclidean', false);
-        $follow->assertSee('calculation (optional)', false);
+        $follow->assertSee('Euclidean distance', false);
+        $follow->assertSee('Comparable scales', false);
+        $follow->assertSee('Vectors &amp; calculation', false);
         $follow->assertSee('گوشی', false);
     }
 
@@ -184,12 +248,10 @@ class ComparePageTest extends TestCase
                     'as_similarity' => [
                         'cosine_similarity' => 0.8123,
                         'euclidean_similarity' => 0.3091,
-                        'note' => 'Both higher = more similar.',
                     ],
                     'as_distance' => [
                         'cosine_distance' => 0.1877,
                         'relative_euclidean_distance' => 0.4,
-                        'note' => 'Both lower = more similar.',
                     ],
                 ],
                 'calculation' => [
@@ -211,14 +273,12 @@ class ComparePageTest extends TestCase
                         ['term' => 'دوربین', 'index' => 1, 'a' => 2, 'b' => 0, 'diff' => 2.0, 'squared_diff' => 4.0],
                     ],
                 ],
-                'interpretation' => 'Sample interpretation',
             ],
             'pipeline' => ['Extract', 'Normalize'],
             'options' => [
                 'remove_stopwords' => true,
                 'stemming' => false,
             ],
-            'educational_note' => 'Educational note about cosine vs Euclidean',
         ];
     }
 }

@@ -30,6 +30,8 @@ class CompareOptions(BaseModel):
 class CompareRequest(BaseModel):
     article_a: ArticleInput | None = None
     article_b: ArticleInput | None = None
+    stored_a_id: int | None = None
+    stored_b_id: int | None = None
     options: CompareOptions = Field(default_factory=CompareOptions)
     demo_id: str | None = None
 
@@ -37,9 +39,25 @@ class CompareRequest(BaseModel):
     def require_articles_or_demo(self) -> "CompareRequest":
         if self.demo_id:
             return self
+        if self.stored_a_id is not None and self.stored_b_id is not None:
+            return self
         if self.article_a is None or self.article_b is None:
-            raise ValueError("article_a and article_b are required unless demo_id is provided.")
+            raise ValueError(
+                "Provide demo_id, stored article ids, or article_a and article_b."
+            )
         return self
+
+
+class CrawlRequest(BaseModel):
+    limit_per_source: int = Field(default=8, ge=1, le=20)
+    delay_seconds: float = Field(default=0.75, ge=0.0, le=5.0)
+    skip_existing: bool = True
+
+
+class MatchRequest(BaseModel):
+    top_k: int = Field(default=1, ge=1, le=5)
+    min_cosine: float = Field(default=0.0, ge=0.0, le=1.0)
+    options: CompareOptions = Field(default_factory=CompareOptions)
 
 
 class HealthResponse(BaseModel):
@@ -54,4 +72,3 @@ class CompareResponse(BaseModel):
     metrics: dict[str, Any]
     pipeline: list[str]
     options: dict[str, Any]
-    educational_note: str
