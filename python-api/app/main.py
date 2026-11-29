@@ -5,11 +5,14 @@ from __future__ import annotations
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.apriori import run_apriori_on_dataset
 from app.compare import compare_articles
+from app.dataset_loader import dataset_preview, list_datasets
 from app.demo_articles import list_demos
 from app.extraction import ExtractionError
 from app.jobs import JobRunner
 from app.models import (
+    AprioriRequest,
     CompareRequest,
     CrawlRequest,
     HealthResponse,
@@ -18,13 +21,13 @@ from app.models import (
 from app.storage import ArticleStore
 
 app = FastAPI(
-    title="Persian News Similarity API",
+    title="Data Mining Lab API",
     description=(
-        "Bag-of-Words comparison of Persian technology news using "
-        "cosine similarity/distance and Euclidean distance. "
+        "Document similarity (Bag-of-Words, cosine/Euclidean) and "
+        "Apriori frequent itemsets / association rule mining. "
         "Crawl/match run as background jobs; poll GET /jobs/{id}."
     ),
-    version="1.2.0",
+    version="1.3.0",
 )
 
 app.add_middleware(
@@ -118,3 +121,39 @@ def matches(limit: int = Query(default=50, ge=1, le=200)) -> dict:
         "counts": store.counts(),
         "matches": store.list_matches(limit=limit),
     }
+
+
+@app.get("/apriori/datasets")
+def apriori_datasets() -> dict:
+    return {"datasets": list_datasets()}
+
+
+@app.get("/apriori/dataset")
+def apriori_dataset(
+    dataset_id: str = Query(default="groceries"),
+    max_transactions: int | None = Query(default=None, ge=50, le=20000),
+) -> dict:
+    try:
+        return dataset_preview(dataset_id, max_transactions=max_transactions)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.post("/apriori/run")
+def apriori_run(request: AprioriRequest) -> dict:
+    try:
+        return run_apriori_on_dataset(
+            dataset_id=request.dataset_id,
+            min_support=request.min_support,
+            min_confidence=request.min_confidence,
+            max_length=request.max_length,
+            max_transactions=request.max_transactions,
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc

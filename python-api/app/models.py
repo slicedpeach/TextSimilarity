@@ -60,6 +60,14 @@ class MatchRequest(BaseModel):
     options: CompareOptions = Field(default_factory=CompareOptions)
 
 
+class AprioriRequest(BaseModel):
+    dataset_id: str = "groceries"
+    min_support: float = Field(default=0.02, gt=0.0, le=1.0)
+    min_confidence: float = Field(default=0.3, gt=0.0, le=1.0)
+    max_length: int | None = Field(default=4, ge=1, le=10)
+    max_transactions: int | None = Field(default=None, ge=50, le=20000)
+
+
 class HealthResponse(BaseModel):
     status: str
     service: str

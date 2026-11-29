@@ -69,6 +69,17 @@
 </head>
 <body class="font-sans text-ink min-h-screen">
 <div class="max-w-6xl mx-auto px-4 py-8 sm:py-12">
+    <nav class="mb-6 flex flex-wrap gap-2 text-sm">
+        <a href="{{ route('compare.index') }}"
+           class="rounded-xl border border-teal-200 bg-teal-50 px-3 py-1.5 text-teal-900 font-medium">
+            Document Similarity
+        </a>
+        <a href="{{ route('apriori.index') }}"
+           class="rounded-xl border border-slate-200 bg-white/80 px-3 py-1.5 text-slate-600 hover:border-indigo-300 hover:text-indigo-800 transition">
+            Apriori Mining
+        </a>
+    </nav>
+
     <header class="mb-10">
         <p class="text-moss text-sm font-semibold mb-2">Data Mining · Document Similarity</p>
         <h1 class="text-3xl sm:text-4xl font-bold tracking-tight mb-3">

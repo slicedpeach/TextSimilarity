@@ -112,6 +112,49 @@ class PythonSimilarityClient
         return $response->json();
     }
 
+    public function aprioriDatasets(): array
+    {
+        try {
+            $response = Http::timeout($this->timeout())
+                ->acceptJson()
+                ->get($this->baseUrl().'/apriori/datasets');
+        } catch (ConnectionException $exception) {
+            throw new RuntimeException(
+                'Python API is unavailable. Start FastAPI on port 8001 first.',
+                previous: $exception
+            );
+        }
+
+        $response->throw();
+
+        return $response->json('datasets', []);
+    }
+
+    public function aprioriDataset(string $datasetId = 'groceries'): array
+    {
+        try {
+            $response = Http::timeout($this->timeout())
+                ->acceptJson()
+                ->get($this->baseUrl().'/apriori/dataset', [
+                    'dataset_id' => $datasetId,
+                ]);
+        } catch (ConnectionException $exception) {
+            throw new RuntimeException(
+                'Python API is unavailable. Start FastAPI on port 8001 first.',
+                previous: $exception
+            );
+        }
+
+        $response->throw();
+
+        return $response->json();
+    }
+
+    public function aprioriRun(array $payload): array
+    {
+        return $this->postJson('/apriori/run', $payload, max($this->timeout(), 120));
+    }
+
     private function postJson(string $path, array $payload, ?int $timeout = null): array
     {
         try {
