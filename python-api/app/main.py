@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.apriori import run_apriori_on_dataset
 from app.compare import compare_articles
 from app.dataset_loader import dataset_preview, list_datasets
+from app.decision_tree import run_decision_tree_on_input
 from app.demo_articles import list_demos
 from app.extraction import ExtractionError
 from app.jobs import JobRunner
@@ -15,19 +16,23 @@ from app.models import (
     AprioriRequest,
     CompareRequest,
     CrawlRequest,
+    DecisionTreeRequest,
     HealthResponse,
     MatchRequest,
 )
+from app.tree_dataset import dataset_preview as tree_dataset_preview
+from app.tree_dataset import list_tree_datasets
 from app.storage import ArticleStore
 
 app = FastAPI(
     title="Data Mining Lab API",
     description=(
-        "Document similarity (Bag-of-Words, cosine/Euclidean) and "
-        "Apriori frequent itemsets / association rule mining. "
+        "Document similarity (Bag-of-Words, cosine/Euclidean), "
+        "Apriori frequent itemsets / association rule mining, and "
+        "Gain Ratio decision trees on categorical data. "
         "Crawl/match run as background jobs; poll GET /jobs/{id}."
     ),
-    version="1.3.0",
+    version="1.4.0",
 )
 
 app.add_middleware(
@@ -150,6 +155,38 @@ def apriori_run(request: AprioriRequest) -> dict:
             min_confidence=request.min_confidence,
             max_length=request.max_length,
             max_transactions=request.max_transactions,
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/tree/datasets")
+def tree_datasets() -> dict:
+    return {"datasets": list_tree_datasets()}
+
+
+@app.get("/tree/dataset")
+def tree_dataset(dataset_id: str = Query(default="student_result")) -> dict:
+    try:
+        return tree_dataset_preview(dataset_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.post("/tree/run")
+def tree_run(request: DecisionTreeRequest) -> dict:
+    try:
+        return run_decision_tree_on_input(
+            dataset_id=request.dataset_id,
+            csv_text=request.csv_text,
+            target=request.target,
+            max_depth=request.max_depth,
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc

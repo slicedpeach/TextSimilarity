@@ -68,6 +68,13 @@ class AprioriRequest(BaseModel):
     max_transactions: int | None = Field(default=None, ge=50, le=20000)
 
 
+class DecisionTreeRequest(BaseModel):
+    dataset_id: str | None = "student_result"
+    csv_text: str | None = None
+    target: str | None = None
+    max_depth: int = Field(default=4, ge=1, le=16)
+
+
 class HealthResponse(BaseModel):
     status: str
     service: str

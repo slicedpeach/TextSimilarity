@@ -78,6 +78,10 @@
            class="rounded-xl border border-slate-200 bg-white/80 px-3 py-1.5 text-slate-600 hover:border-indigo-300 hover:text-indigo-800 transition">
             Apriori Mining
         </a>
+        <a href="{{ route('tree.index') }}"
+           class="rounded-xl border border-slate-200 bg-white/80 px-3 py-1.5 text-slate-600 hover:border-amber-300 hover:text-amber-800 transition">
+            Decision Tree
+        </a>
     </nav>
 
     <header class="mb-10">

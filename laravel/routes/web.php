@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AprioriController;
 use App\Http\Controllers\CompareController;
+use App\Http\Controllers\DecisionTreeController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [CompareController::class, 'index'])->name('compare.index');
@@ -13,3 +14,6 @@ Route::post('/compare-stored', [CompareController::class, 'compareStored'])->nam
 
 Route::get('/apriori', [AprioriController::class, 'index'])->name('apriori.index');
 Route::post('/apriori', [AprioriController::class, 'run'])->name('apriori.run');
+
+Route::get('/tree', [DecisionTreeController::class, 'index'])->name('tree.index');
+Route::post('/tree', [DecisionTreeController::class, 'run'])->name('tree.run');

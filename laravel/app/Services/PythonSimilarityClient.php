@@ -155,6 +155,49 @@ class PythonSimilarityClient
         return $this->postJson('/apriori/run', $payload, max($this->timeout(), 120));
     }
 
+    public function treeDatasets(): array
+    {
+        try {
+            $response = Http::timeout($this->timeout())
+                ->acceptJson()
+                ->get($this->baseUrl().'/tree/datasets');
+        } catch (ConnectionException $exception) {
+            throw new RuntimeException(
+                'Python API is unavailable. Start FastAPI on port 8001 first.',
+                previous: $exception
+            );
+        }
+
+        $response->throw();
+
+        return $response->json('datasets', []);
+    }
+
+    public function treeDataset(string $datasetId = 'student_result'): array
+    {
+        try {
+            $response = Http::timeout($this->timeout())
+                ->acceptJson()
+                ->get($this->baseUrl().'/tree/dataset', [
+                    'dataset_id' => $datasetId,
+                ]);
+        } catch (ConnectionException $exception) {
+            throw new RuntimeException(
+                'Python API is unavailable. Start FastAPI on port 8001 first.',
+                previous: $exception
+            );
+        }
+
+        $response->throw();
+
+        return $response->json();
+    }
+
+    public function treeRun(array $payload): array
+    {
+        return $this->postJson('/tree/run', $payload, max($this->timeout(), 120));
+    }
+
     private function postJson(string $path, array $payload, ?int $timeout = null): array
     {
         try {

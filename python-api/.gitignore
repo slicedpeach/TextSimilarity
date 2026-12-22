@@ -5,5 +5,7 @@ __pycache__/
 venv/
 data/*
 !data/groceries.csv
+!data/play_tennis.csv
+!data/student_result.csv
 !data/.gitkeep
 *.db
